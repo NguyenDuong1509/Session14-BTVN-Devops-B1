@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  # =========================================================================
+  # 1. SERVICE: E-commerce Backend API (Spring Boot)
+  # =========================================================================
+  ecommerce-api:
+    image: my-ecommerce-api:latest
+    container_name: ecommerce-api-service
+    restart: unless-stopped
+    expose:
+      - "8080"
+    environment:
+      - MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,info,prometheus
+
+  # =========================================================================
+  # 2. SERVICE: Prometheus Server (Thu thập & lưu trữ Metrics)
+  # =========================================================================
+  prometheus:
+    image: prom/prometheus:v2.48.0
+    container_name: prometheus-server
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.enable-lifecycle'
+    depends_on:
+      - ecommerce-api
+
+  # =========================================================================
+  # 3. SERVICE: Grafana (Trực quan hóa Dashboard cho Tech Lead & Business)
+  # =========================================================================
+  grafana:
+    image: grafana/grafana:10.3.3
+    container_name: grafana-dashboard
+    restart: unless-stopped
+    # Mở port 3000 để truy cập giao diện Web UI của Grafana
+    ports:
+      - "3000:3000"
+    environment:
+      # Tài khoản đăng nhập mặc định theo yêu cầu bài tập
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      # (Tùy chọn) Tự động nạp Data Source Prometheus khi khởi chạy
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - prometheus
+
+# Tất cả các service dùng chung Docker Network mặc định của Docker Compose
+# Docker Embedded DNS tự động phân giải 'prometheus' -> IP container Prometheus
+volumes:
+  prometheus_data:
+  grafana_data:

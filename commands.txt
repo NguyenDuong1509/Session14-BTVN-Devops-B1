@@ -1,0 +1,53 @@
+================================================================================
+SESSION 14 - BÀI TẬP 1: GIAO TIẾP GIỮA 2 NGƯỜI KHỔNG LỒ (GRAFANA + PROMETHEUS)
+================================================================================
+
+1. KHỞI CHẠY CỤM DOCKER COMPOSE (APP + PROMETHEUS + GRAFANA)
+--------------------------------------------------------------------------------
+# Khởi động toàn bộ stack:
+docker compose up -d
+
+# Kiểm tra trạng thái các container và port đang mở:
+docker compose ps
+# Output mong đợi:
+# grafana-dashboard       0.0.0.0:3000->3000/tcp
+# prometheus-server       0.0.0.0:9090->9090/tcp
+# ecommerce-api-service   8080/tcp
+
+2. KIỂM TRA KẾT NỐI MẠNG NỘI BỘ TỪ GRAFANA TỚI PROMETHEUS
+--------------------------------------------------------------------------------
+# Kiểm tra phân giải DNS nội bộ bên trong container Grafana:
+docker compose exec grafana getent hosts prometheus
+# Output: 172.22.0.3      prometheus
+
+# Kiểm tra Grafana gọi thử API Prometheus qua http://prometheus:9090:
+docker compose exec grafana wget -qO- http://prometheus:9090/-/healthy
+# Output: Prometheus Server is Healthy.
+
+# Kiểm chứng tại sao http://localhost:9090 sẽ THẤT BẠI trong Grafana container:
+docker compose exec grafana wget -qO- http://localhost:9090/-/healthy
+# Output: wget: can't connect to remote host (127.0.0.1): Connection refused
+
+3. CÁC BƯỚC THÊM PROMETHEUS DATA SOURCE TRÊN GIAO DIỆN WEB GRAFANA
+--------------------------------------------------------------------------------
+# Bước 1: Mở trình duyệt truy cập http://localhost:3000 (hoặc http://<VPS_IP>:3000)
+# Bước 2: Đăng nhập với tài khoản mặc định: admin / admin
+# Bước 3: Mở Menu bên trái -> Connections -> Data sources -> Add data source
+# Bước 4: Chọn "Prometheus"
+# Bước 5: Ở mục Connection -> Prometheus server URL, nhập CHÍNH XÁC:
+#         http://prometheus:9090
+# Bước 6: Kéo xuống cuối trang -> Nhấn "Save & test"
+#         Kết quả mong đợi: "Successfully queried the Prometheus API." (màu xanh)
+
+4. KIỂM TRA DATA SOURCE QUA GRAFANA REST API
+--------------------------------------------------------------------------------
+# Kiểm tra danh sách Data Sources đã cấu hình trong Grafana:
+curl -s -u admin:admin http://localhost:3000/api/datasources | jq '.[] | {id, name, type, url, isDefault}'
+
+# Kiểm tra sức khỏe kết nối Data Source tới Prometheus:
+curl -s -u admin:admin http://localhost:3000/api/datasources/1/health | jq .
+# Output:
+# {
+#   "message": "Data source is working",
+#   "status": "OK"
+# }
